@@ -1,0 +1,62 @@
+//Retrieve the Record from DB based on Recordid in Object Record pg and display on LWC on Record page
+//Apex class
+public with sharing class CustomerController {
+
+    @AuraEnabled(cacheable=true)
+    public static Account getCustomer(Id customerId) {
+
+        return [
+            SELECT Id, Name, Phone, Industry
+            FROM Account
+            WHERE Id = :customerId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+    }
+}
+//Js class 
+import { LightningElement, api, wire } from 'lwc';
+
+import getCustomer from
+    '@salesforce/apex/CustomerController.getCustomer';
+
+export default class CustomerDetails extends LightningElement {
+
+    @api recordId;//make recordid public 
+
+    customer;//instance var to receive the result 
+
+    @wire(getCustomer, { customerId: '$recordId' })//call wire(Apexmehd,object) to get rec from db ,so pass recordId
+    wiredCustomer({ data, error }) {
+//wiredCustomer is instan method to receive reult and error as objec{data,error}
+
+        if (data) {
+            this.customer = data;
+        }
+
+        else if (error) {
+            console.error(error);
+        }
+    }
+}
+
+//Html
+<template>//remebr in html you can use only js instv &instmethod to display in UI
+
+    <template if:true={customer.data}>
+
+        <p>Customer Name: {customer.Name}</p>
+
+        <p>Phone: {customer.Phone}</p>
+
+        <p>Industry: {customer.Industry}</p>
+
+    </template>
+<template if:false={customer.error}>
+
+        <p>error:{customer.error}</p>
+
+      </template>
+
+</template>
+
