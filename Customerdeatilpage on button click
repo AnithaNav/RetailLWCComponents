@@ -1,4 +1,5 @@
 //Imperative Apex – Search customer: give in ui :One word like :John or smith & search on button click
+//this LWC on App ,home or record Page 
 //Apex:
 public with sharing class CustomerController {
 
