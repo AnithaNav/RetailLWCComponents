@@ -1,0 +1,83 @@
+//Imperative Apex – Search customer: give in ui :One word like :John or smith & search on button click
+//Apex:
+public with sharing class CustomerController {
+
+    @AuraEnabled(cacheable=true)
+    public static List<Account> searchCustomer(String searchKey) {
+
+        String searchPattern = '%' + searchKey + '%';
+
+        return [
+            SELECT Id, Name, Phone
+            FROM Account
+            WHERE Name LIKE :searchPattern
+            WITH USER_MODE
+            LIMIT 50
+        ];
+    }
+}
+//=====Jsfile using asynch and await means you can print SUCCESS / FAILURE=========
+import { LightningElement } from 'lwc';
+import searchCustomer from
+    '@salesforce/apex/CustomerController.searchCustomer';
+export default class CustomerSearch extends LightningElement {
+    searchKey = '';//input from html text box come to this var
+    customers = [];//to store the result from Apex in js array 
+    handleChange(event) {
+        this.searchKey = event.target.value;
+    }
+
+    async handleSearch() {
+        try {
+            this.customers = await searchCustomer({
+                searchKey: this.searchKey
+            });
+
+        }
+        catch(error) {
+            console.error(error);
+        }
+
+    }
+}
+//----------jsfile using promise method .then() and .catch() way,nly success can be printed -------------
+
+import { LightningElement } from 'lwc';
+import searchCustomer from '@salesforce/apex/CustomerController.searchCustomer';
+export default class CustomerSearch extends LightningElement {
+    searchKey = '';
+   customers = [];
+    handleChange(event) {
+        this.searchKey = event.target.value;
+    }
+    handleSearch() {
+        searchCustomer({
+            searchKey: this.searchKey
+        })
+        .then((result) => {
+            this.customers = result;
+        })
+        .catch((error) => {
+            console.error(error);
+        });
+    }
+}
+//---------------------html----------------
+//One word like :John or smith
+<template>
+    <lightning-input
+        label="Customer Name"
+        onchange={handleChange}>
+    </lightning-input>
+
+    <lightning-button
+        label="Search"
+        onclick={handleSearch}>
+    </lightning-button>
+
+    <template for:each={customers} for:item="customer">
+        <p key={customer.Id}>
+            {customer.Name}
+        </p>
+    </template>
+</template>
