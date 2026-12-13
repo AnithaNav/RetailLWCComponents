@@ -1,4 +1,5 @@
 //Create a wrapper class to combine the inputs as 1 object
+//Wrapper class = Carry multiple input values together.
 public class CustomerInput {
     @AuraEnabled
     public String customerName { get; set; }//get-read/retieve the value from variabl,Set-Assign the value to apex instvar
@@ -48,10 +49,8 @@ public with sharing class CustomerController {
     }}
 //======================js file==============
 import { LightningElement } from 'lwc';
-
 import createCustomer
     from '@salesforce/apex/CustomerController.createCustomer';
-
 import getCustomer
     from '@salesforce/apex/CustomerController.getCustomer';
 
@@ -59,7 +58,7 @@ export default class Customer extends LightningElement {
     customerName;
     phone;
     customer;
-    handleName(event) {
+    handleName(event) {//when user enters value,event is created ,so handle it
         this.customerName = event.target.value;
     }
     handlePhone(event) {
@@ -84,7 +83,7 @@ export default class Customer extends LightningElement {
         }
     }
 }
-//========================HTML file================
+//========================HTML file================Remeber var accessed here are from Js file only
 <template>
     <lightning-card title="Create Macy's Customer">
         <lightning-input
