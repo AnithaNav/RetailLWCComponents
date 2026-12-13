@@ -2,7 +2,7 @@
 //Wrapper class = Carry multiple input values together.
 public class CustomerInput {
     @AuraEnabled
-    public String customerName { get; set; }//get-read/retieve the value from variabl,Set-Assign the value to apex instvar
+    public String customerName { get; set; }//get-read/retieve the value from Apex instvariabl,Set-Assign the value to apex instvar
     @AuraEnabled
     public String phone { get; set; }
 }
