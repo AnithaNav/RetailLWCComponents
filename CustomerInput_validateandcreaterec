@@ -1,0 +1,114 @@
+//Create a wrapper class to combine the inputs as 1 object
+public class CustomerInput {
+    @AuraEnabled
+    public String customerName { get; set; }//get-read/retieve the value from variabl,Set-Assign the value to apex instvar
+    @AuraEnabled
+    public String phone { get; set; }
+}
+
+//Contorller class
+public with sharing class CustomerController {
+    // STEP 1: Create customer
+    @AuraEnabled
+    public static Id createCustomer(CustomerInput input) {
+        // Receive values from the UI
+        String name = input.customerName;
+        String phone = input.phone;
+
+        // Validation
+        if (String.isBlank(name) || String.isBlank(phone)) {
+            throw new AuraHandledException(
+                'Customer name and phone are required.'
+            );
+        }
+        // Create Account
+        Account acc = new Account();
+        acc.Name = name;
+        acc.Phone = phone;
+
+        // Insert record in user mode
+        Database.insert(acc, AccessLevel.USER_MODE);
+
+        // Return newly created Account Id
+        return acc.Id;
+    }
+    // STEP 2: Retrieve customer details
+    @AuraEnabled(cacheable=true)
+    public static Account getCustomer(Id customerId) {
+
+        Account acc = [
+            SELECT Id, Name, Phone
+            FROM Account
+            WHERE Id = :customerId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+
+        return acc;
+    }}
+//======================js file==============
+import { LightningElement } from 'lwc';
+
+import createCustomer
+    from '@salesforce/apex/CustomerController.createCustomer';
+
+import getCustomer
+    from '@salesforce/apex/CustomerController.getCustomer';
+
+export default class Customer extends LightningElement {
+    customerName;
+    phone;
+    customer;
+    handleName(event) {
+        this.customerName = event.target.value;
+    }
+    handlePhone(event) {
+        this.phone = event.target.value;
+    }
+    async handleCreate() {
+        try {
+            // STEP 1: Send user input to Apex
+            const customerId = await createCustomer({
+                input: {
+                    customerName: this.customerName,
+                    phone: this.phone
+                }
+            });
+            // STEP 2: Retrieve customer details
+            this.customer = await getCustomer({
+                customerId: customerId
+            });
+        }
+        catch(error) {
+            console.error(error);
+        }
+    }
+}
+//========================HTML file================
+<template>
+    <lightning-card title="Create Macy's Customer">
+        <lightning-input
+            label="Customer Name"
+            value={customerName}
+            onchange={handleName}>
+        </lightning-input>
+
+        <lightning-input
+            label="Phone"
+            value={phone}
+            onchange={handlePhone}>
+        </lightning-input>
+
+        <lightning-button
+            label="Create Customer"
+            onclick={handleCreate}>
+        </lightning-button>
+
+        <template if:true={customer}>
+            <p>Customer Name: {customer.Name}</p>
+            <p>Phone: {customer.Phone}</p>
+        </template>
+
+    </lightning-card>
+
+</template>
