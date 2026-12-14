@@ -1,0 +1,111 @@
+//Scenario: Customer Search in Sibling 1 and Loyalty Details display in Sibiliy 2 and Parent is Mediator pass data from s1 to s2
+//Sibling 1 – Customer Search: Store associate searches for a customer and selects that customer.
+//Sibling 2 – Loyalty Details: Displays the selected customer's loyalty points and membership type.
+//Parent – Customer Dashboard: Connects both sibling components and transfers the data.
+//Flow is Like Below :1. Sibling 1 sends data to Parent using a Custom Event.
+//2. Parent receives the data using event.detail.
+//3. Parent stores the data in its JavaScript property.
+//4. Parent passes the data to Sibling 2 using @api.
+//5. Sibling 2 displays the customer loyalty details.
+
+//1.create Sibling 1 – Customer Search-This component selects a customer and sends the customer information to its parent.
+//JS file for sibling1
+import { LightningElement } from 'lwc';
+export default class CustomerSearch extends LightningElement {
+    handleSelectCustomer() {
+        const customer = {//hardcoded Values 
+            customerName: 'John Retail',
+            phone: '1234567890',
+            loyaltyPoints: 500,
+            membershipType: 'Gold'
+        };
+        // Create custom event
+        const customerEvent = new CustomEvent(
+            'customerselect',
+            {
+                detail: customer//The information is inside detail: customer(like objKey:val pair)
+            }
+        );
+        // Send data to Parent
+        this.dispatchEvent(customerEvent);//Sibling 1 sends the customer information upward to the parent.
+    }
+}
+
+//Step 2:Sibling 1. customerSearch.html
+<template>
+    <lightning-card title="Customer Search">
+        <div class="slds-p-around_medium">
+            <p>Available Customer: John Retail</p>// here customer is Hardcoded ,not getting from Storassociate in Inputfield
+            <lightning-button
+                label="Select Customer"
+                variant="brand"
+                onclick={handleSelectCustomer}>
+            </lightning-button>
+        </div>
+    </lightning-card>
+</template>
+//When the associate clicks Select Customer, the child dispatches the event to its parent.
+=================
+//Step 3.Parent – Customer Dashboard-The parent receives data from Sibling 1 and passes it to Sibling 2.
+//Parentjs File
+import { LightningElement } from 'lwc';
+export default class CustomerDashboard extends LightningElement {
+    selectedCustomer;//instva for parent class
+    // Receive data from Sibling 1
+    handleCustomerSelect(event) {
+        this.selectedCustomer = event.detail;//The parent receives the customer object sent by Sibling 1.
+    }
+}//now selectedCustomer contains:{
+   // customerName: 'John Retail',
+   // phone: '1234567890',
+   // loyaltyPoints: 500,
+   // membershipType: 'Gold'}-The parent now owns this data and can pass it to another component.
+=================
+//Step 4:Parent customerDashboard.html
+<template>//all kebabcase
+    <lightning-card title="Customer Dashboard">
+        <div class="slds-p-around_medium">
+            <!-- Sibling 1 -->
+            <c-customer-search
+                oncustomerselect={handleCustomerSelect}>//oncustomerselect listens to the custom event.
+            </c-customer-search>//and handleCustomerSelect executes when Sibling 1 dispatches the event.
+            <br/>
+            <!-- Sibling 2 -->
+            <c-loyalty-details
+                customer={selectedCustomer}>//customer is the public property of Sibling 2.
+            </c-loyalty-details>//selectedCustomer is the parent JavaScript variable.
+        </div>
+    </lightning-card>
+</template>
+
+//Step5 :Sibling 2 – Loyalty Details -loyaltyDetails.js
+import { LightningElement, api } from 'lwc';
+export default class LoyaltyDetails extends LightningElement {
+    // Receive customer object from Parent
+    @api customer; //this @apiInstvar will receive from Parent;Because the parent needs to pass its selectedCustomer object into this child.
+}
+
+//STep 6:loyaltyDetails.html
+<template>
+    <lightning-card title="Customer Loyalty Details">
+        <div class="slds-p-around_medium">
+            <template if:true={customer}>
+                <p>
+                    Customer Name: {customer.customerName}
+                </p>
+                <p>
+                    Phone: {customer.phone}
+                </p>
+                <p>
+                    Loyalty Points: {customer.loyaltyPoints}
+                </p>
+                <p>
+                    Membership Type: {customer.membershipType}
+                </p>
+            </template>
+            <template if:false={customer}>
+                <p>Please select a customer first.</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>
