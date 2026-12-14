@@ -1,6 +1,7 @@
 //place this LWC on an Account Record Page, Salesforce automatically passes the Account Record ID to the component. The component then displays:
 //1. Total Contacts,2. Total Opportunities,3. Total Cases
-
+//MT.1.StabndardRecord Page → Salesforce provides recordId,2.LWC → @api recordId,3.Apex → Three SOQL COUNT() queries.4.LWC → @wire receives the counts
+//5.HTML → Displays the counts
 public with sharing class AccountSummaryController {
 
     @AuraEnabled(cacheable=true)
