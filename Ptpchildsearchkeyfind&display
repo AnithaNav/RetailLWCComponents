@@ -1,0 +1,123 @@
+//we get inputs on Parent Html and send to Child LWc and Call from child JS file to apex to fetch data from Sf and display on Child Html
+//A.Parent HTML – accountSearchParent.html
+<template>
+    <lightning-card title="Account Search">
+        <div class="slds-p-around_medium">
+            <!-- Parent Input Field -->
+            <lightning-input
+                label="Enter Account Name"
+                value={searchKey}
+                onchange={handleSearchChange}>
+            </lightning-input>
+            <!-- Passing data to Child -->
+            <c-account-search-child
+                search-key={searchKey}>
+            </c-account-search-child>
+        </div>
+    </lightning-card>
+</template>
+//B. Parent JavaScript – accountSearchParent.js
+import { LightningElement } from 'lwc';
+export default class AccountSearchParent extends LightningElement {
+    searchKey = '';
+    handleSearchChange(event) {
+        this.searchKey = event.target.value;
+    }
+}
+//A. Child JavaScript – accountSearchChild.js
+import { LightningElement, api } from 'lwc';
+import searchAccounts
+    from '@salesforce/apex/AccountController.searchAccounts';
+export default class AccountSearchChild extends LightningElement {
+    // Receive value from Parent
+    @api searchKey;
+    accounts = [];
+    errorMessage;
+
+    isLoading = false;
+
+    // define Datatable columns -Array of objects
+    columns = [
+        { label: 'Account Name', fieldName: 'Name' },
+        { label: 'Phone', fieldName: 'Phone' },
+        { label: 'Industry', fieldName: 'Industry' }
+    ];
+    // Call Apex when user clicks Search
+    async handleSearch() {
+        this.isLoading = true;
+        this.errorMessage = undefined;
+        this.accounts = [];
+
+        try {
+            // Calling Apex method
+            this.accounts = await searchAccounts({
+                searchKey: this.searchKey
+            });
+
+        } catch (error) {
+            this.errorMessage =
+           error.body?.message || error.message;
+        } finally {
+            this.isLoading = false;
+        }
+    }
+}
+//B. Child HTML – accountSearchChild.html
+<template>
+    <lightning-card title="Account Details">
+        <div class="slds-p-around_medium">
+            <p>
+                Search Value Received:
+                <strong>{searchKey}</strong>
+            </p>
+
+            <br/>
+            <lightning-button
+                label="Search Accounts"
+                variant="brand"
+                onclick={handleSearch}>
+            </lightning-button>
+            <br/><br/>
+            <!-- Loading Spinner -->
+            <template if:true={isLoading}>
+                <lightning-spinner
+                    alternative-text="Loading">
+                </lightning-spinner>
+            </template>
+            <!-- Display Error -->
+            <template if:true={errorMessage}>
+                <p class="slds-text-color_error">
+                    {errorMessage}
+                </p>
+            </template>
+            <!-- Display Account Records -->
+            <template if:true={accounts.length}>
+                <lightning-datatable
+                    key-field="Id"
+                    data={accounts}
+                    columns={columns}>
+                </lightning-datatable>
+            </template>
+            <template lwc:if={accounts.length}>
+            </template>
+        </div>
+    </lightning-card>
+</template>
+//3. Apex Controller – AccountController.cls
+public with sharing class AccountController {
+    @AuraEnabled(cacheable=true)
+    public static List<Account> searchAccounts(String searchKey) {
+        if (String.isBlank(searchKey)) {
+            return new List<Account>();
+        }
+        String searchPattern = '%' + searchKey + '%';
+        List<Account> accList = [
+            SELECT Id, Name, Phone, Industry
+            FROM Account
+            WHERE Name LIKE :searchPattern
+            WITH USER_MODE
+            LIMIT 20
+        ];
+        return accList;
+    }
+}
