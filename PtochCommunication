@@ -1,0 +1,40 @@
+//Parent has some Customerinformation and wanted to pass tochild and child to recieve it and dispaly in ui 
+//Step1 :Parent JavaScript – customerDashboard.js
+//Note:JavaScript uses camelCase (customerName) for its instvar
+import { LightningElement } from 'lwc';
+export default class CustomerDashboard extends LightningElement {
+    customerName = 'John Retail';//Ins var of Parent default is private to it parent 
+    phone = '1234567890';
+}
+//Step2:Parent HTML – customerDashboard.html
+//Note: HTML uses kebab-case (customer-name) for all its tag(smallletter with hypen)
+<template>
+    <lightning-card title="Customer Dashboard">
+        <div class="slds-p-around_medium">
+            <p>Customer: {customerName}</p>
+            <p>Phone: {phone}</p>
+<!=call child Comp by its filename and pass parent var to child comp></>
+            <c-customer-loyalty
+                customer-name={customerName}
+                phone={phone}>
+            </c-customer-loyalty>
+        </div>
+    </lightning-card>
+</template>
+//Step3 -Child JavaScript – customerLoyalty.js
+import { LightningElement, api } from 'lwc';
+export default class CustomerLoyalty extends LightningElement {
+    @api customerName;//means this instvar are Public so can receive from it parent-Parent-giver,child-getter
+    @api phone;
+}
+//Step 4: Child HTML – customerLoyalty.html
+<template>
+    <lightning-card title="Customer Loyalty Details">
+        <div class="slds-p-around_medium">
+            <p>Customer Name: {customerName}</p>
+            <p>Phone: {phone}</p>
+        </div>
+    </lightning-card>
+</template>
+
+
