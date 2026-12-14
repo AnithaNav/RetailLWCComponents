@@ -19,7 +19,7 @@
 //B. Parent JavaScript – accountSearchParent.js
 import { LightningElement } from 'lwc';
 export default class AccountSearchParent extends LightningElement {
-    searchKey = '';
+    searchKey = '';//only account name is sent 
     handleSearchChange(event) {
         this.searchKey = event.target.value;
     }
@@ -31,7 +31,7 @@ import searchAccounts
 export default class AccountSearchChild extends LightningElement {
     // Receive value from Parent
     @api searchKey;
-    accounts = [];
+    accounts = [];//to receive the output/result from Apex
     errorMessage;
 
     isLoading = false;
