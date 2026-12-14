@@ -1,5 +1,5 @@
 //Retrieve the Record from DB based on Recordid in Object Record pg and display on LWC on Record page
-//Apex class
+//Apex class- Same Recod display ,so we use recirdid of pag and fetch and put in our Own LWC 
 public with sharing class CustomerController {
 
     @AuraEnabled(cacheable=true)
