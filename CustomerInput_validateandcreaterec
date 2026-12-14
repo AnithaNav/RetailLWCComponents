@@ -1,5 +1,5 @@
 //Create a wrapper class to combine the inputs as 1 object
-//Wrapper class = Carry multiple input values together.
+//Wrapper class = Carry multiple input values as together(like 1 object)
 public class CustomerInput {
     @AuraEnabled
     public String customerName { get; set; }//get-read/retieve the value from Apex instvariabl,Set-Assign the value to apex instvar
@@ -22,12 +22,12 @@ public with sharing class CustomerController {
                 'Customer name and phone are required.'
             );
         }
-        // Create Account
+        // Create Account obje and put from string var to Acc fields 
         Account acc = new Account();
         acc.Name = name;
         acc.Phone = phone;
 
-        // Insert record in user mode
+        // Insert record in user mode,Write into db 
         Database.insert(acc, AccessLevel.USER_MODE);
 
         // Return newly created Account Id
@@ -64,7 +64,8 @@ export default class Customer extends LightningElement {
     handlePhone(event) {
         this.phone = event.target.value;
     }
-    async handleCreate() {
+    async handleCreate() {//when we want to call multiple methods from Apex use asynch
+
         try {
             // STEP 1: Send user input to Apex
             const customerId = await createCustomer({
