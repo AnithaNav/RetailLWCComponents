@@ -12,7 +12,7 @@ public with sharing class CustomerController {
     // STEP 1: Create customer
     @AuraEnabled
     public static Id createCustomer(CustomerInput input) {
-        // Receive values from the UI
+        // Receive values from the EC invar ,that intrun recievs from Js class Insvar 
         String name = input.customerName;
         String phone = input.phone;
 
