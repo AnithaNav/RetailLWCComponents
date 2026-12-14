@@ -1,0 +1,115 @@
+//place this LWC on an Account Record Page, Salesforce automatically passes the Account Record ID to the component. The component then displays:
+//1. Total Contacts,2. Total Opportunities,3. Total Cases
+
+public with sharing class AccountSummaryController {
+
+    @AuraEnabled(cacheable=true)
+    public static Map<String, Integer> getAccountCounts(Id accountId) {
+
+        Map<String, Integer> result = new Map<String, Integer>();//Create a storage for dosplay the Concount,OppCount and caseCount
+
+        // Contact count
+        Integer contactCount = [
+            SELECT COUNT()
+            FROM Contact
+            WHERE AccountId = :accountId
+        ];
+
+        // Opportunity count
+        Integer opportunityCount = [
+            SELECT COUNT()
+            FROM Opportunity
+            WHERE AccountId = :accountId
+        ];
+
+        // Case count
+        Integer caseCount = [
+            SELECT COUNT()
+            FROM Case
+            WHERE AccountId = :accountId
+        ];
+//put the intger varableinto Map with Key as string 
+        result.put('contacts', contactCount);
+        result.put('opportunities', opportunityCount);
+        result.put('cases', caseCount);
+
+        return result;
+    }
+}
+
+//====================Js file===========
+import getAccountCounts
+    from '@salesforce/apex/AccountSummaryController.getAccountCounts';
+export default class AccountSummary extends LightningElement {
+    // Automatically receives Account Record ID from the Record Page
+    @api recordId;
+
+    contactCount = 0;
+    opportunityCount = 0;
+    caseCount = 0;
+
+    error;
+
+    // Automatically calls Apex when recordId is available
+//Somthg goes from Ui to Apex it is Json object format,result cmg from Apex to Ui also in json Object so only {data,error} 
+    @wire(getAccountCounts, { accountId: '$recordId' })//config data as Key:value given as Object
+    wiredCounts({ data, error }) {
+
+        if (data) {
+            this.contactCount = data.contacts;
+            this.opportunityCount = data.opportunities;
+            this.caseCount = data.cases;
+
+            this.error = undefined;
+        }
+        else if (error) {
+            this.error = error;
+            console.error(error);
+        }
+    }
+}
+
+//=========HTML Actual UI ==================
+
+<template>
+
+    <lightning-card title="Account Summary" icon-name="standard:account">
+        <div class="slds-grid slds-wrap slds-p-around_medium">
+
+            <!-- Contact Count -->
+            <div class="slds-col slds-size_1-of-3 slds-text-align_center">
+                <p class="slds-text-heading_medium">
+                    {contactCount}
+                </p>
+                <p>Contacts</p>
+            </div>
+
+            <!-- Opportunity Count -->
+            <div class="slds-col slds-size_1-of-3 slds-text-align_center">
+                <p class="slds-text-heading_medium">
+                    {opportunityCount}
+                </p>
+                <p>Opportunities</p>
+            </div>
+
+            <!-- Case Count -->
+            <div class="slds-col slds-size_1-of-3 slds-text-align_center">
+                <p class="slds-text-heading_medium">
+                    {caseCount}
+                </p>
+                <p>Cases</p>
+            </div>
+
+        </div>
+
+        <template if:true={error}>
+            <p class="slds-text-color_error slds-p-around_small">
+                Unable to load Account counts.
+            </p>
+        </template>
+
+    </lightning-card>
+
+</template>
+
+
