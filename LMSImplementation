@@ -1,0 +1,219 @@
+//Retails Scenario taken for Implementing LMS
+//Component A – Customer Search: Store associate searches for a customer and selects a customer.
+//Component B – Customer Details: Displays customer information, loyalty points, and purchase history.
+//Now LMS channel comes in btw A and B ,That takes data from Comp A and Comp b subcribes to LMS channel and request to LMS to get custome Loyalty points & display in B ui .
+//We will create three files/components:
+//Message Channel – CustomerSelected.messageChannel-meta.xml
+//2.Publisher – customerSearch
+//3.Subscriber – customerDetails
+//Our example:Associate searches for a customer.
+//Associate selects a customer.
+//Publisher sends Customer ID through LMS.
+//Subscriber receives Customer ID.
+//Subscriber calls Apex to retrieve customer details.
+
+//Step 1.Createa LMS channel -In Salesforce, message channels are created inside:force-app/main/default/messageChannels/
+//Create this file:CustomerSelected.messageChannel-meta.xml
+
+//this is again like creating object and fields for it ,but we create the channel and field for it.The message channel is metadata, not an Apex class.
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningMessageChannel xmlns="http://soap.sforce.com/2006/04/metadata">
+    <masterLabel>Customer Selected</masterLabel><!--masterLabel: Name of the message channel.-->
+    <isExposed>true</isExposed><!--isExposed: Makes the channel available for use.-->
+    <description>
+        Sends selected customer information
+        between LWC components
+    </description>
+
+    <lightningMessageFields><!--lightningMessageFields: Defines the message fields that can be sent.-->
+        <fieldName>customerId</fieldName>
+    </lightningMessageFields>
+
+    <lightningMessageFields>
+        <fieldName>customerName</fieldName>
+    </lightningMessageFields>
+</LightningMessageChannel>
+
+/*{
+    customerId: '001XXXXXXXXXXXX',//our message
+    customerName: 'John Retail'
+}*/
+//Step 2 – Create Publisher Component (customerSearch)
+//customerSearch.html
+
+<template>
+    <lightning-card title="Macy's Customer Search">
+
+        <div class="slds-p-around_medium">
+
+            <lightning-button
+                label="Select John Retail"
+                variant="brand"
+                onclick={handleSelectCustomer}>
+            </lightning-button>
+
+        </div>
+
+    </lightning-card>
+</template>
+//Step 3 .customerSearch.js
+
+import { LightningElement, wire } from 'lwc';
+// Import LMS functions
+import {
+    publish,//publish() sends the message
+    MessageContext //MessageContext provides the communication context.
+} from 'lightning/messageService';
+
+// Import message channel,This connects our LWC to the message channel we created
+import CUSTOMER_SELECTED
+    from '@salesforce/messageChannel/CustomerSelected__c';
+
+export default class CustomerSearch extends LightningElement {
+
+    // Get message context
+    @wire(MessageContext)//Salesforce provides the message context automatically through the wire service.
+    messageContext;
+
+    // Send customer information
+    handleSelectCustomer() {
+//This is the data we want to send,Hardcoded value
+        const payload = {
+            customerId: '001XXXXXXXXXXXX',
+            customerName: 'John Retail'
+        };
+
+        // Publish message,This sends the payload through our message channel.Now the subscriber can receive it.
+        publish(
+            this.messageContext,
+            CUSTOMER_SELECTED,
+            payload
+        );
+    }
+}
+//Step 3 – Create Subscriber Component (customerDetails)-This component receives the message from the publisher.
+//customerDetails.html
+
+<template>
+    <lightning-card title="Customer Details">
+        <div class="slds-p-around_medium">
+            <template lwc:if={customerId}>
+                <p>
+                    <strong>Customer Name:</strong>
+                    {customerName}
+                </p>
+                <p>
+                    <strong>Customer ID:</strong>
+                    {customerId}
+                </p>
+                <template lwc:if={customer}>
+                    <p>
+                        <strong>Phone:</strong>
+                        {customer.Phone}
+                    </p>
+                    <p>
+                        <strong>Loyalty Points:</strong>
+                        {customer.Loyalty_Points__c}
+                    </p>
+                </template>
+            </template>
+            <template lwc:else>
+                <p>Select a customer to view details.</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>
+
+//Step 4:customerDetails.js
+
+import { LightningElement, wire } from 'lwc';
+import {
+    subscribe,
+    unsubscribe,
+    MessageContext
+} from 'lightning/messageService';
+
+import CUSTOMER_SELECTED
+    from '@salesforce/messageChannel/CustomerSelected__c';
+
+// Import Apex method
+import getCustomerDetails
+    from '@salesforce/apex/CustomerController.getCustomerDetails';
+
+export default class CustomerDetails extends LightningElement {
+
+    subscription = null;
+
+    customerId;
+    customerName;
+    customer;
+
+    // Get LMS message context
+    @wire(MessageContext)
+    messageContext;
+
+    // Subscribe when component is inserted
+    connectedCallback() {//Subscribes when component connects
+        this.subscribeToMessageChannel();
+    }
+
+    subscribeToMessageChannel() {
+
+        if (!this.subscription) {
+
+            this.subscription = subscribe(
+                this.messageContext,
+                CUSTOMER_SELECTED,
+                (message) => this.handleMessage(message)
+            );
+        }
+    }
+ // Receive publisher message
+    handleMessage(message) {
+//Processes received message
+        this.customerId = message.customerId;
+        this.customerName = message.customerName;
+
+        // Call Apex to get complete details
+        getCustomerDetails({
+            customerId: this.customerId
+        })
+        .then(result => {
+            this.customer = result;
+        })
+        .catch(error => {
+            console.error(error);
+            this.customer = undefined;
+        });
+    }
+    // Unsubscribe when component is removed,Stops listening
+//Cleans up subscription when component disconnects
+    disconnectedCallback() {
+
+        if (this.subscription) {
+            unsubscribe(this.subscription);
+            this.subscription = null;
+        }
+    }
+}
+//Step 5 – Apex Controller to retrieve customer details
+//When the subscriber receives the Customer ID, it calls Apex to retrieve the complete customer details.
+//Assume we are using the standard Account object with a custom field Loyalty_Points__c.
+//CustomerController.cls
+
+public with sharing class CustomerController {
+
+    @AuraEnabled(cacheable=true)
+    public static Account getCustomerDetails(Id customerId) {
+        if(customerId == null) {
+            return null;
+        }
+        return [
+            SELECT Id, Name, Phone, Loyalty_Points__c
+            FROM Account
+            WHERE Id = :customerId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+    }
+}
