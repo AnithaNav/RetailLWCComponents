@@ -1,1 +1,51 @@
 //MT-Import → Extend → Navigate → Type → Attributes
+//NavigationMixin SF Lightning feature is used to navigate from one Salesforce page to another without using a hardcoded URL.
+//ex:A store associate searches for a customer-customer details Displayed->click on View Customer Record.->SF navigates to customer's Account record page.
+//Important: We don't need Apex to navigate to a Salesforce page. NavigationMixin performs the navigation directly from the LWC JavaScript.
+//Step  1:Navigate to an Account record- customerNavigation.html
+//Hardcoded id is Used ,we can use$recordid to Pass in realtime 
+<template>
+    <lightning-card
+        title="Customer Navigation"
+        icon-name="standard:account">
+        <div class="slds-p-around_medium">
+
+            <p>
+                Click below to view the customer Account record.
+            </p>
+
+            <lightning-button
+                label="View Customer Record"
+                variant="brand"
+                onclick={navigateToRecord}>
+            </lightning-button>
+        </div>
+    </lightning-card>
+</template>
+//customerNavigation.js
+//NavigationMIxin is like interface ,you have extend this feature and give the details/config to navigate 
+
+import { LightningElement } from 'lwc';
+
+import { NavigationMixin }
+    from 'lightning/navigation';
+
+export default class CustomerNavigation
+    extends NavigationMixin(LightningElement) {
+
+//This function executes when the user clicks the button in HTM
+    navigateToRecord() {
+
+        this[NavigationMixin.Navigate]({//NavigationMixin.Navigate is a Salesforce-provided navigation method.
+//this refers to the current LWC component instance.
+
+            type: 'standard__recordPage',
+
+            attributes: {
+                recordId: '001XXXXXXXXXXXX',
+                objectApiName: 'Account',
+                actionName: 'view' //view,edit or clone 
+            }
+        });
+    }
+}
