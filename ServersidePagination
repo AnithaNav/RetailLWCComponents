@@ -1,3 +1,264 @@
 //SeverSide Pagination MT-SOQL LIMIT → Last Record Id → Next Query → Next Page
 //For displaying 10,000 on LWC ,prefer server-side pagination using SOQL LIMIT and keyset pagination, 
-//KeySetPagination-means what ?
+//KeySetPagination-means Keyset pagination is a technique where we retrieve the next set of records based on the last record's field value from the previous page.
+//Ex:We want to display 10 records per page.Give me the next 10 records whose Account ID comes after the last Account ID displayed on the previous page.
+//Salesforce OFFSET(skip records) has a maximum skip limit of 2,000 rows.So we prefer KeysetPagination (Keyset = Remember the last record and continue after it.)
+//Step 1: Apex Controller-AccountPaginationController
+
+public with sharing class AccountPaginationController {
+
+    // Wrapper class to return records and pagination status
+    public class AccountPageResult {
+        @AuraEnabled
+        public List<Account> records { get; set; }
+//- Account records. and hasMore to be returned to LWC – whether another page exists.
+        @AuraEnabled
+        public Boolean hasMore { get; set; }
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static AccountPageResult getAccounts(
+        Id lastAccountId,//When the user clicks Next, LWC passes Last recordid in the page to Apex.
+        Integer pageSize
+    ) {
+
+        // Default page size
+        if (pageSize == null || pageSize <= 0) {
+            pageSize = 50;
+        }
+
+        // Prevent excessively large requests
+        pageSize = Math.min(pageSize, 200);
+
+        List<Account> accountList;
+
+        // First page
+        if (lastAccountId == null) {
+
+            accountList = [
+                SELECT Id, Name, Phone, Industry
+                FROM Account
+                ORDER BY Id ASC
+                LIMIT :pageSize + 1//If Salesforce returns 51 records, another page exists.If returns 50 or fewer, there is no next page
+            ];
+
+        } 
+        // Next pages
+        else {
+
+            accountList = [
+                SELECT Id, Name, Phone, Industry
+                FROM Account
+                WHERE Id > :lastAccountId
+                ORDER BY Id ASC
+                LIMIT :pageSize + 1
+            ];
+        }
+
+        AccountPageResult result = new AccountPageResult();
+
+        // Extra record tells us whether another page exists
+        result.hasMore = accountList.size() > pageSize;
+
+        // Remove extra record
+        if (result.hasMore) {
+            accountList.remove(accountList.size() - 1);
+        }
+        result.records = accountList;
+        return result;
+    }
+}
+
+//Step 2: LWC JavaScript-accountKeysetPagination.js
+
+
+import { LightningElement } from 'lwc';
+
+import getAccounts from
+    '@salesforce/apex/AccountPaginationController.getAccounts';
+
+export default class AccountKeysetPagination
+    extends LightningElement {
+
+    // Records displayed on the current page
+    accounts = [];
+
+    // Number of records per page
+    pageSize = 50;
+
+    // Last Account ID used as cursor
+    lastAccountId = null;
+
+    // Track whether another page exists
+    hasMore = false;
+
+    // Loading indicator
+    isLoading = false;
+
+    // Error message
+    errorMessage;
+
+    // Store cursor positions for Previous button
+    cursorStack = [null];
+
+    // Datatable columns
+    columns = [
+        {
+            label: 'Customer Name',
+            fieldName: 'Name',
+            type: 'text'
+        },
+        {
+            label: 'Phone',
+            fieldName: 'Phone',
+            type: 'phone'
+        },
+        {
+            label: 'Industry',
+            fieldName: 'Industry',
+            type: 'text'
+        }
+    ];
+
+    connectedCallback() {
+        this.loadAccounts(null);//When the component loads, we call Apex for the first page,null tells we don't have a previous Account ID yet. 
+    }
+
+    // Fetch records from Apex
+    async loadAccounts(cursor) {
+
+        this.isLoading = true;
+        this.errorMessage = undefined;
+
+        try {
+            const result = await getAccounts({
+                lastAccountId: cursor,
+                pageSize: this.pageSize
+            });
+            this.accounts = result.records;//result.records contains the Accounts.
+            this.hasMore = result.hasMore;//result.hasMore tells us whether another page is available.
+
+            // Store last record ID for next page
+            if (this.accounts.length > 0) {
+
+                this.lastAccountId =
+                    this.accounts[this.accounts.length - 1].Id;//It takes the ID of the last Account currently displayed.We pass that ID when the user clicks Next
+
+            } else {
+
+                this.lastAccountId = cursor;
+            }
+
+        } catch (error) {
+
+            this.errorMessage =
+                error.body?.message || error.message;
+
+        } finally {
+
+            this.isLoading = false;
+        }
+    }
+
+    // Next button
+    handleNext() {
+
+        if (this.hasMore && !this.isLoading) {
+
+            // Save current page's last ID as next cursor
+            this.cursorStack.push(this.lastAccountId);//We maintain the previous cursor positions in an array,allows us to return to an earlier page without using OFFSET.
+
+            this.loadAccounts(this.lastAccountId);
+        }
+    }
+
+    // Previous button
+    handlePrevious() {
+
+        if (this.cursorStack.length > 1 && !this.isLoading) {
+
+            // Remove current page cursor
+            this.cursorStack.pop();
+
+            // Get previous page's starting cursor
+            const previousCursor =
+                this.cursorStack[this.cursorStack.length - 1];
+
+            this.loadAccounts(previousCursor);
+        }
+    }
+
+    get disableNext() {
+        return !this.hasMore || this.isLoading;
+    }
+
+    get disablePrevious() {
+        return this.cursorStack.length <= 1 || this.isLoading;
+    }
+}
+
+//Step 3: LWC HTML-accountKeysetPagination.html
+
+<template>
+    <lightning-card
+        title="Macy's Customer Records"
+        icon-name="standard:account">
+        <div class="slds-p-around_medium">
+
+            <!-- Loading Spinner -->
+            <template if:true={isLoading}>
+                <lightning-spinner
+                    alternative-text="Loading customers..."
+                    size="medium">
+                </lightning-spinner>
+            </template>
+
+            <!-- Error Message -->
+            <template if:true={errorMessage}>
+                <div class="slds-text-color_error">
+                    {errorMessage}
+                </div>
+            </template>
+            <!-- Account Datatable -->
+            <template if:true={accounts}>
+                <lightning-datatable
+                    key-field="Id"
+                    data={accounts}
+                    columns={columns}
+                    hide-checkbox-column>
+                </lightning-datatable>
+            </template>
+            <!-- Pagination Buttons -->
+            <div class="slds-m-top_medium
+                        slds-grid
+                        slds-grid_align-center
+                        slds-gutters">
+
+                <div class="slds-col">
+
+                    <lightning-button
+                        label="Previous"
+                        onclick={handlePrevious}
+                        disabled={disablePrevious}>
+                    </lightning-button>
+                </div>
+
+                <div class="slds-col">
+                    <lightning-button
+                        label="Next"
+                        variant="brand"
+                        onclick={handleNext}
+                        disabled={disableNext}>
+                    </lightning-button>
+
+                </div>
+            </div>
+
+            <div class="slds-text-align_center
+                        slds-m-top_small">
+                Showing {accounts.length} records
+            </div>
+        </div>
+    </lightning-card>
+
+</template>
