@@ -1,0 +1,96 @@
+//We can dynamically receive the Account ID from another component or from the Salesforce record page.
+//customerNavigation.js
+
+import { LightningElement, api } from 'lwc';
+
+import { NavigationMixin }
+    from 'lightning/navigation';
+
+export default class CustomerNavigation
+    extends NavigationMixin(LightningElement) {
+
+    // Receive Account ID dynamically
+    @api recordId;
+
+    navigateToRecord() {
+
+        this[NavigationMixin.Navigate]({
+
+            type: 'standard__recordPage',
+
+            attributes: {
+                recordId: this.recordId,
+                objectApiName: 'Account',
+                actionName: 'view'
+            }
+        });
+    }
+      get isRecordIdMissing() {
+    return !this.recordId;//if this component is placed on an Account record page, Salesforce can automatically provide the current record ID through @api recordId.
+}
+}
+
+//customerNavigation.html
+<template>
+    <lightning-card title="Customer Details">
+        <div class="slds-p-around_medium">
+           <p>Customer Account ID: {recordId}</p>
+
+            <lightning-button
+                label="View Customer"
+                variant="brand"
+                onclick={navigateToRecord}
+                disabled={isRecordIdMissing}>
+            </lightning-button>
+
+        </div>
+
+    </lightning-card>
+</template>
+
+//====Example A: Navigate to create a new Account
+navigateToNewAccount() {
+
+    this[NavigationMixin.Navigate]({
+
+        type: 'standard__objectPage',
+
+        attributes: {
+            objectApiName: 'Account',
+            actionName: 'new'
+        }
+    });
+}
+//==Example B: Navigate to Account list view
+//This opens the Account list view showing recent records.
+navigateToAccountList() {
+
+    this[NavigationMixin.Navigate]({
+
+        type: 'standard__objectPage',
+
+        attributes: {
+            objectApiName: 'Account',
+            actionName: 'list'
+        },
+
+        state: {
+            filterName: 'Recent'
+        }
+    });
+}
+//==Example C: Navigate to a Contact record
+navigateToContact() {
+
+    this[NavigationMixin.Navigate]({
+
+        type: 'standard__recordPage',
+
+        attributes: {
+            recordId: '003XXXXXXXXXXXX',
+            objectApiName: 'Contact',
+            actionName: 'view'
+        }
+    });
+}
+//
