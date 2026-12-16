@@ -22,7 +22,7 @@ import getCustomer from
 
 export default class CustomerDetails extends LightningElement {
 
-    @api recordId;//make recordid public 
+    @api recordId;//make recordid public so Sf provide the value to this var when on std recordpage
 
     customer;//instance var to receive the result 
 
